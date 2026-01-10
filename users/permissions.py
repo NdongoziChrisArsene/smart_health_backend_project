@@ -3,17 +3,27 @@ from rest_framework.permissions import BasePermission
 
 class IsPatient(BasePermission):
     def has_permission(self, request, view):
+        # Support both naming conventions: `patient_profile` (current) and
+        # `patientprofile` (legacy) to be backwards compatible with tests.
         return (
             request.user.is_authenticated and
-            hasattr(request.user, "patientprofile")
+            (
+                hasattr(request.user, "patient_profile") or
+                hasattr(request.user, "patientprofile")
+            )
         )
 
 
 class IsDoctor(BasePermission):
     def has_permission(self, request, view):
+        # Support both naming conventions: `doctor_profile` (current) and
+        # `doctorprofile` (legacy) to be backwards compatible with tests.
         return (
             request.user.is_authenticated and
-            hasattr(request.user, "doctorprofile")
+            (
+                hasattr(request.user, "doctor_profile") or
+                hasattr(request.user, "doctorprofile")
+            )
         )
 
 

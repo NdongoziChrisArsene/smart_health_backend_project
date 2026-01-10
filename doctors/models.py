@@ -13,6 +13,7 @@ class DoctorProfile(models.Model):
     specialization = models.CharField(max_length=100)
     location = models.CharField(max_length=100)
     years_of_experience = models.PositiveIntegerField(default=0)
+    is_verified = models.BooleanField(default=False)
 
     def __str__(self):
         return f"Doctor: {self.user.username}"

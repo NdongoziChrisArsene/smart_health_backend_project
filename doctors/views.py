@@ -1,5 +1,6 @@
 from rest_framework import generics, permissions
 from rest_framework.exceptions import NotFound, PermissionDenied
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from reportlab.pdfgen import canvas
@@ -27,7 +28,11 @@ class AvailabilityListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         instance = serializer.save(doctor=self.request.user.doctor_profile)
-        instance.full_clean()
+        try:
+            instance.full_clean()
+        except ValidationError as e:
+            from rest_framework.exceptions import ValidationError as DRFValidationError
+            raise DRFValidationError(detail=e.message_dict or e.messages)
         instance.save()
 
 class AvailabilityDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -44,7 +49,9 @@ class CreateDiagnosisAPIView(generics.CreateAPIView):
     def perform_create(self, serializer):
         appointment = serializer.validated_data["appointment"]
 
-        if appointment.doctor != self.request.user:
+        # appointment.doctor may be a DoctorProfile (preferred) or a User
+        doctor_user = getattr(appointment.doctor, "user", appointment.doctor)
+        if doctor_user != self.request.user:
             raise PermissionDenied("You are not assigned to this appointment.")
 
         serializer.save()
@@ -73,10 +80,11 @@ class PrescriptionPDFView(generics.GenericAPIView):
     def get(self, request, diagnosis_id):
         diagnosis = get_object_or_404(Diagnosis, id=diagnosis_id)
 
-        if (
-            diagnosis.appointment.doctor != request.user
-            and diagnosis.appointment.patient != request.user
-        ):
+        # Normalize to underlying user objects for comparison
+        doctor_user = getattr(diagnosis.appointment.doctor, "user", diagnosis.appointment.doctor)
+        patient_user = getattr(diagnosis.appointment.patient, "user", diagnosis.appointment.patient)
+
+        if doctor_user != request.user and patient_user != request.user:
             raise PermissionDenied("Not allowed")
 
         response = HttpResponse(content_type="application/pdf")

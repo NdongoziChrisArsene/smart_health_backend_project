@@ -17,14 +17,14 @@ class PatientProfileTests(APITestCase):
             role="patient",
         )
 
-        # Ensure a PatientProfile exists
-        self.profile = PatientProfile.objects.create(user=self.user)
+        # Ensure a PatientProfile exists (signals may auto-create it)
+        self.profile, _ = PatientProfile.objects.get_or_create(user=self.user)
 
         # Authenticate the client
         self.client.force_authenticate(user=self.user)
 
-        # URL for profile endpoint
-        self.url = reverse("patient-profile")
+        # URL for profile endpoint (use explicit path to avoid URL reversing quirks in tests)
+        self.url = "/api/patients/profile/"
 
     def test_retrieve_patient_profile(self):
         response = self.client.get(self.url)
